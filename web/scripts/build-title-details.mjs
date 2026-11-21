@@ -44,7 +44,7 @@ async function get(url, online) {
   for (let attempt = 0; attempt < 3 && requests < maxRequests && Date.now() < deadline; attempt++) {
     await wait(Math.max(0, 650 - (Date.now() - lastRequest)));
     requests++; lastRequest = Date.now();
-    const response = await fetch(url, { headers: { "User-Agent": "Afterglow-public-catalog-metadata/1.0" }, signal: AbortSignal.timeout(12_000) });
+    const response = await fetch(url, { headers: { "User-Agent": "MidnightTheater-public-catalog-metadata/1.0" }, signal: AbortSignal.timeout(12_000) });
     if (response.status === 429) { await response.body?.cancel(); await wait(2000 * (attempt + 1)); continue; }
     if (!response.ok) { await response.body?.cancel(); return null; }
     const body = await response.json();

@@ -1,8 +1,8 @@
-/** Loopback-only end-to-end checks with fresh, isolated Afterglow accounts. */
+/** Loopback-only end-to-end checks with fresh, isolated Midnight Theater accounts. */
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 
-const port = Number(process.env.AFTERGLOW_TEST_PORT || 5173);
+const port = Number(process.env.MIDNIGHT_THEATER_TEST_PORT || process.env.AFTERGLOW_TEST_PORT || 5173);
 assert.ok([5173, 5174].includes(port), "Smoke checks are restricted to the two local preview ports.");
 const origin = `http://127.0.0.1:${port}`;
 const suffix = randomBytes(6).toString("hex");
@@ -10,7 +10,7 @@ const password = randomBytes(24).toString("base64url");
 function client() {
   let cookie = "";
   const request = async function request(path, { method = "GET", body, headers = {}, expected = 200 } = {}) {
-    if (process.env.AFTERGLOW_SMOKE_TRACE) console.log(`${method} ${path}`);
+    if (process.env.MIDNIGHT_THEATER_SMOKE_TRACE || process.env.AFTERGLOW_SMOKE_TRACE) console.log(`${method} ${path}`);
     const response = await fetch(origin + path, {
       // Wrangler's local proxy can expire idle sockets while cold assets load.
       // Keep this diagnostic suite independent of its HTTP keep-alive pool.
@@ -185,4 +185,4 @@ assert.equal((await anonymous("/api/me", { headers: { Cookie: revokedCookie } })
 await alice("/api/auth/login", { method: "POST", body: { username: a.user.username, password } });
 assert.equal((await alice("/api/me")).user.id, a.user.id);
 for (const request of [alice, bob, outsider]) await request("/api/auth/logout", { method: "POST" });
-console.log("Passed Afterglow accounts, rating tenths, Favorite overrides for movie/TV/personal/Together recommendations, preserved scores and watched state, rating removal, private watchlists, friendship consent, group authorization, queue choices, and logout/login checks.");
+console.log("Passed Midnight Theater accounts, rating tenths, Favorite overrides for movie/TV/personal/Together recommendations, preserved scores and watched state, rating removal, private watchlists, friendship consent, group authorization, queue choices, and logout/login checks.");

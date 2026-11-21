@@ -48,6 +48,24 @@ test("TV ranking preserves full-catalog component scaling and its 25/75 blend", 
   assert.ok(result.movies.every(item => item.mediaType === "series" && item.candidate && item.eligible));
 });
 
+test("TV explanations use weighted title contributions and describe the popularity blend", () => {
+  const model = fixture();
+  const ratings = [{ movieId: OFFSET + 1, rating: 4 }, { movieId: OFFSET + 3, rating: 4 }];
+  const result = rankSeries(model, ratings);
+  // Seed series contributes more CF and all synopsis overlap to First candidate.
+  assert.equal(result.movies[0].reason, 'Because you rated “Seed series” highly. Balanced with popular series.');
+  model.metadata.weights.personal = 0;
+  assert.equal(rankSeries(model, ratings).movies[0].reason, 'A popular series, balanced with audience quality.');
+});
+
+test("TV explanations do not claim a personal connection for unrelated sparse rows", () => {
+  const model = fixture();
+  for (const name of ["cf", "synopsis", "genres", "cast"]) {
+    model.groups.set(name, sparse(name, [[1, 0], [0, 1], [0, 1], [1, 0], [1, 0]]));
+  }
+  assert.ok(recommendSeries(model, [], 10, [OFFSET + 1]).movies.every(item => item.reason === 'A popular series, balanced with audience quality.'));
+});
+
 test("cold starts and low ratings use series popularity and retain seen exclusions", () => {
   const model = fixture();
   assert.deepEqual(recommendSeries(model, [], 10).movies.map(item => item.movieId), [OFFSET + 1, OFFSET + 3, OFFSET + 2]);

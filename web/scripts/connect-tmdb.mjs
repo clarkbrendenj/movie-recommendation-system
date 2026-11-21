@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const webRoot = fileURLToPath(new URL("../", import.meta.url));
 const expected = {
+  // Existing production infrastructure retains its original identifiers.
   name: "afterglow",
   account: "343544d8940678769ca0ac473363673b",
   database: "6bb2dc5f-04dc-49dc-bf56-27de20bb137e",
@@ -16,7 +17,7 @@ const configPath = path.join(webRoot, ".independent/wrangler.json");
 const deploymentPath = path.join(webRoot, ".independent/deployment.json");
 const wranglerCli = path.join(webRoot, "node_modules/wrangler/wrangler-dist/cli.js");
 const messages = {
-  10: "Afterglow setup verification failed. Check the existing deployment configuration and Node/Wrangler installation.",
+  10: "Midnight Theater setup verification failed. Check the existing deployment configuration and Node/Wrangler installation.",
   11: "Enter the TMDB API Read Access Token, not the API key. Nothing was stored.",
   12: "TMDB verification failed. Check the API Read Access Token and your connection, then try again. Nothing was stored.",
   13: "TMDB verified, but Cloudflare did not confirm storage. Check your existing Wrangler sign-in and try again.",
@@ -110,14 +111,14 @@ try {
   if (args.length && !(args.length === 1 && args[0] === "--check-target")) fail(10);
   await verifyTarget();
   if (args[0] === "--check-target") {
-    console.log("Existing Afterglow deployment target verified.");
+    console.log("Existing Midnight Theater deployment target verified.");
   } else {
     token = await readToken();
     await verifyTmdb(token);
     // Recheck the fixed destination immediately before the only write operation.
     await verifyTarget();
     if (!await storeWithWrangler(token)) fail(13);
-    console.log("TMDB verified. The token is stored as an encrypted Cloudflare Worker secret for Afterglow.");
+    console.log("TMDB verified. The token is stored as an encrypted Cloudflare Worker secret for Midnight Theater.");
   }
 } catch (error) {
   const code = Object.hasOwn(messages, error?.code) ? error.code : 13;

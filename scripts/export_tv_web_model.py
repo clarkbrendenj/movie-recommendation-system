@@ -1,4 +1,4 @@
-"""Export the selected frozen FilmAffinity whole-series ranker for Afterglow.
+"""Export the selected frozen FilmAffinity whole-series ranker for Midnight Theater.
 
 The original MovieLens web model is never changed. FilmAffinity IDs have their
 own explicit numeric namespace; no title-string or cross-source user mapping is

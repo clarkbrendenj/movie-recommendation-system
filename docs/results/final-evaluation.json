@@ -1,0 +1,72 @@
+{
+  "experiment": "notebook21_final_frozen_evaluation",
+  "evaluation_split": "reserved test",
+  "summary": [
+    {
+      "dataset": "MovieLens",
+      "model": "Shipped movie hybrid",
+      "users": 592,
+      "recall_at_10": 0.058386670647989455,
+      "ndcg_at_10": 0.07720603316283307
+    },
+    {
+      "dataset": "MovieLens",
+      "model": "EASE reg=50 (frozen validation choice)",
+      "users": 592,
+      "recall_at_10": 0.06606984083689622,
+      "ndcg_at_10": 0.08556989968094329
+    },
+    {
+      "dataset": "FilmAffinity",
+      "model": "Shipped TV 25/75 (series-only app input)",
+      "users": 1140,
+      "recall_at_10": 0.10662568256389766,
+      "ndcg_at_10": 0.06243905971033414
+    },
+    {
+      "dataset": "FilmAffinity",
+      "model": "Selected TV: Softer CF exponent=0",
+      "users": 1140,
+      "recall_at_10": 0.10608226484084607,
+      "ndcg_at_10": 0.06392676165776524
+    }
+  ],
+  "paired_intervals": [
+    {
+      "dataset": "MovieLens",
+      "model": "EASE reg=50 (frozen validation choice)",
+      "control": "Shipped movie hybrid",
+      "mean_recall_difference": 0.007683170188906765,
+      "lower_95": 0.0004340598931547816,
+      "upper_95": 0.015179143739351733
+    },
+    {
+      "dataset": "FilmAffinity",
+      "model": "Selected TV: Softer CF exponent=0",
+      "control": "Shipped TV 25/75 (series-only app input)",
+      "mean_recall_difference": -0.0005434177230515898,
+      "lower_95": -0.009133476807961933,
+      "upper_95": 0.007789279584831645
+    }
+  ],
+  "protocol": {
+    "profiles": "Frozen training interactions only; no validation/test profile updates, no refitting using either holdout.",
+    "candidates": "Shipped eligible catalogs; metadata-only unit exclusions applied to both models and targets. Unavailable valid positives retained.",
+    "selection": "All choices fixed using earlier validation evidence before opening reserved feedback; never tune after this report.",
+    "movie_test_history": "MovieLens test partition was previously disclosed for notebook07; this is a frozen follow-up comparison, not a pristine untouched holdout for the whole project.",
+    "tv_test_history": "First reserved FilmAffinity evaluation in this repository."
+  },
+  "app_artifacts_changed": false,
+  "parameters_changed_after_test": false,
+  "limitations": [
+    "MovieLens test partition was previously disclosed for notebook07; this is a frozen follow-up comparison, not a pristine untouched holdout for the whole project.",
+    "Retrospective review-selected TV feedback, current metadata and provisional unit labels remain.",
+    "Training profiles intentionally stay fixed; these numbers do not evaluate live account updates, favorites or group lists.",
+    "Different datasets/cohorts: movie and TV absolute scores are not directly comparable."
+  ],
+  "sources": {
+    "summary.csv": "9115ae2efded80208f63d72d148424a525aba2bcca84f09bdb14198ff73b4760",
+    "study_plan.json": "f63d8a37011ceac5d06f7d1358b79f38b17a8e4d58e0b25845b166dd95feb19b",
+    "experiment_report.json": "a648249118f8c11eaf1096a9d2563ecef1dcf17a41b5358bf24eaa551bb13941"
+  }
+}

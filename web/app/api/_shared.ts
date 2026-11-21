@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getAppUser } from "../../lib/auth";
 import { getDb } from "../../db";
 import { ratings } from "../../db/schema";
+import { discardUnreadBody } from "../../lib/request-body.mjs";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -18,15 +19,13 @@ export async function api(handler: () => Promise<Response>, request?: Request) {
   try { return await handler(); }
   catch (error) {
     if (error instanceof ApiError) return json({ error: error.message }, error.status);
-    console.error("Afterglow API error", error);
+    console.error("Midnight Theater API error", error);
     return json({ error: "We could not complete that request. Please try again." }, 500);
   }
   finally {
-    // Rejected mutations may return before jsonBody reads their stream. Release
-    // that stream before returning so the Worker proxy can finish the request.
-    if (request?.body && !request.bodyUsed) {
-      try { await request.body.cancel(); } catch { /* The transport may already be closed. */ }
-    }
+    // Authentication and origin checks may reject before jsonBody consumes the
+    // stream. Finish bounded input so the proxy can serve the next request.
+    if (request) try { await discardUnreadBody(request); } catch { /* The transport may already be closed. */ }
   }
 }
 

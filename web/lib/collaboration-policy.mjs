@@ -50,7 +50,12 @@ export function aggregateGroupRankings(rankings, { eligibleIds, blockedIds = new
     const mean = values.reduce((total, value) => total + value, 0) / values.length;
     return { item, minimum, mean, score: .5 * minimum + .5 * mean };
   }).sort((a, b) => b.score - a.score || b.minimum - a.minimum || b.mean - a.mean || a.item.movieId - b.item.movieId)
-    .slice(0, limit).map(({ item, score }) => ({ ...item, score, reason: "Balances the tastes of everyone on this list." }));
+    .slice(0, limit).map(({ item, score }) => {
+      // Personal reasons may be lazy sparse-profile computations. Do not read
+      // or expose them when returning the group's independent explanation.
+      const fields = Object.fromEntries(Object.keys(item).filter(key => key !== "reason").map(key => [key, item[key]]));
+      return { ...fields, movieId: item.movieId, score, reason: "Balances the tastes of everyone on this list." };
+    });
 }
 
 /** @param {{status:string,updatedAt:Date|number|string}} entry @param {number} now */

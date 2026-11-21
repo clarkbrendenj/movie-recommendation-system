@@ -1,0 +1,75 @@
+{
+  "experiment": "notebook20_tv_upgrades",
+  "evaluation_split": "validation",
+  "users": 972,
+  "series_candidates": 1715,
+  "control": "Frozen series-only 25/75 (app input)",
+  "interval_note": "Paired user bootstrap, descriptive; validation reused for model selection.",
+  "sources": {
+    "leaderboard.csv": "397a63ef613313697d52c294f818bb2cdaae15a404aab2485792bf467c56cea7",
+    "paired_intervals.csv": "45bdeef47edb2528580c0b8934bb864a8ca1d053f792f98e43b62693a1b238c0",
+    "experiment_report.json": "d0a3c66ab87e18789225d36bbc496371c86bdb408f3dcb2574d3badea22150cb"
+  },
+  "models": [
+    {
+      "model": "Popularity",
+      "label": "Popularity",
+      "recall_at_10": 0.1533936485325374,
+      "ndcg_at_10": 0.0868236202117791,
+      "catalog_coverage": 0.0139941690962099,
+      "distinct_recommended_titles": 24,
+      "share_outside_top100": 0.0,
+      "recall_difference": -0.0016901822457378,
+      "difference_lower_95": -0.0076183739956888,
+      "difference_upper_95": 0.0042260679992161
+    },
+    {
+      "model": "Frozen series-only 25/75 (app input)",
+      "label": "App policy: series-only input",
+      "recall_at_10": 0.1550838307782752,
+      "ndcg_at_10": 0.0895905817728154,
+      "catalog_coverage": 0.0233236151603498,
+      "distinct_recommended_titles": 40,
+      "share_outside_top100": 0.0,
+      "recall_difference": 0.0,
+      "difference_lower_95": 0.0,
+      "difference_upper_95": 0.0
+    },
+    {
+      "model": "EASE series reg=500",
+      "label": "EASE (regularization 500)",
+      "recall_at_10": 0.1532351821703673,
+      "ndcg_at_10": 0.0917090715793316,
+      "catalog_coverage": 0.3481049562682216,
+      "distinct_recommended_titles": 597,
+      "share_outside_top100": 0.1426954732510288,
+      "recall_difference": -0.0018486486079078,
+      "difference_lower_95": -0.0148258479489189,
+      "difference_upper_95": 0.0113642694468311
+    },
+    {
+      "model": "Learned percentile blend",
+      "label": "Learned percentile blend",
+      "recall_at_10": 0.1454201148645593,
+      "ndcg_at_10": 0.0840312616999449,
+      "catalog_coverage": 0.0588921282798833,
+      "distinct_recommended_titles": 101,
+      "share_outside_top100": 0.0070987654320987,
+      "recall_difference": -0.0096637159137159,
+      "difference_lower_95": -0.0249796947308521,
+      "difference_upper_95": 0.0057317826492209
+    },
+    {
+      "model": "Softer CF exponent=0",
+      "label": "CF without item normalization",
+      "recall_at_10": 0.1653816947798429,
+      "ndcg_at_10": 0.0987247678443753,
+      "catalog_coverage": 0.1790087463556851,
+      "distinct_recommended_titles": 307,
+      "share_outside_top100": 0.0521604938271604,
+      "recall_difference": 0.0102978640015677,
+      "difference_lower_95": -0.0028141738519824,
+      "difference_upper_95": 0.0238299366385786
+    }
+  ]
+}

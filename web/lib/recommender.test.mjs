@@ -64,6 +64,31 @@ test("personalized inference blends sparse signals and excludes every rated film
   assert.ok(Math.abs(result.movies[1].score - (.75 / (49 / 52) + .02)) < 1e-7);
 });
 
+test("explanations name the strongest weighted profile contribution, independently of genre", () => {
+  const model = fixture();
+  model.metadata.movies[1].genres = ["Drama"];
+  model.metadata.movies[2].genres = ["Comedy"];
+  const ratings = [{ movieId: 1, rating: 5 }, { movieId: 4, rating: 4 }];
+  const result = rankMovies(model, ratings);
+  assert.equal(result.movies.find(movie => movie.movieId === 2).reason, 'Because you rated “First (1995)” highly.');
+  assert.equal(result.movies.find(movie => movie.movieId === 3).reason, 'Because you rated “Fourth (2002)” highly.');
+  const withFavorite = rankMovies(model, ratings, undefined, [1]);
+  assert.equal(withFavorite.movies.find(movie => movie.movieId === 2).reason, 'Because you favorited “First (1995)”.');
+  assert.equal(withFavorite.movies.find(movie => movie.movieId === 3).reason, 'Because you rated “Fourth (2002)” highly.');
+  // Without cast, the plot contribution from First becomes stronger. The empty
+  // plot row for Fourth must not dilute the mean of usable plot-profile rows.
+  model.metadata.weights.credits = 0;
+  assert.equal(rankMovies(model, ratings).movies.find(movie => movie.movieId === 3).reason, 'Because you rated “First (1995)” highly.');
+});
+
+test("explanations avoid naming a liked title when there is no personal feature overlap", () => {
+  const model = fixture();
+  for (const name of ["cf", "plots", "cast"]) model.groups.set(name, sparse(name, [[1, 0], [0, 1], [0, 1], [0, 1]]));
+  const result = recommend(model, [], 10, undefined, [1]);
+  assert.ok(result.movies.every(movie => movie.reason === "A catalog pick balanced by IMDb quality and popularity."));
+  assert.ok(result.movies.every(movie => !movie.reason.includes("First")));
+});
+
 test("lower ratings alone keep starter recommendations and exclude the rated movie", () => {
   const result = recommend(fixture(), [{ movieId: 3, rating: 3.5 }], 10);
   assert.equal(result.mode, "starter");

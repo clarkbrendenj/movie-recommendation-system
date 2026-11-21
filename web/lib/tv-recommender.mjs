@@ -4,6 +4,7 @@
  * Scores are ranking affinities, not predicted 1–10 ratings.
  */
 import { isValidRating } from "./recommender.mjs";
+import { profileReason } from "./profile-attribution.mjs";
 
 /** @typedef {{movieId:number,sourceId:string,title:string,alternateTitle:string,genres:string[],year:number|null,popularity:number,quality:number,eligible:boolean,candidate:boolean,mediaType:'movie'|'series',source:'filmaffinity',imdbRating?:number|null,imdbVotes?:number|null,imdbAdjustment?:number}} TvItem */
 /** @typedef {{file:string,dtype:string,bytes?:number,sha256?:string}} BinaryDescriptor */
@@ -86,13 +87,19 @@ function affinities(group, liked) {
 }
 
 /** @param {Float64Array} scores @param {Set<number>} seen @param {number[]} [columns] */
-function normalized(scores, seen, columns) {
+function maximumUnseen(scores, seen, columns) {
   let maximum = 0;
   if (columns) {
     for (const row of columns) if (!seen.has(row) && scores[row] > maximum) maximum = scores[row];
   } else {
     for (let row = 0; row < scores.length; row++) if (!seen.has(row) && scores[row] > maximum) maximum = scores[row];
   }
+  return maximum;
+}
+
+/** @param {Float64Array} scores @param {Set<number>} seen @param {number[]} [columns] */
+function normalized(scores, seen, columns) {
+  const maximum = maximumUnseen(scores, seen, columns);
   const result = new Float64Array(scores.length);
   if (maximum > 0) {
     for (let row = 0; row < scores.length; row++) if (!seen.has(row)) result[row] = scores[row] / maximum;
@@ -120,7 +127,7 @@ function profile(model, ratings, favoriteIds) {
     if (!item?.eligible || !item.candidate || item.mediaType !== 'series') continue;
     favorites.add(row); liked.add(row); seen.add(row);
   }
-  return { seen, liked: [...liked], ratingsCount: values.size, hasFavorites: favorites.size > 0 };
+  return { seen, liked: [...liked], ratingsCount: values.size, favorites };
 }
 
 /** Full candidate ranking for shared lists. Favorites override a low saved score.
@@ -131,11 +138,20 @@ export function rankSeries(model, ratings, favoriteIds = []) {
   const current = profile(model, ratings, favoriteIds);
   const personal = new Float64Array(metadata.itemCount);
   const popularity = Float64Array.from(metadata.items, item => item.popularity);
+  /** @type {Array<{group:SparseGroup,coefficient:number}>} */
+  const attribution = [];
   if (current.liked.length) {
-    const cf = normalized(affinities(/** @type {SparseGroup} */ (model.groups.get("cf")), current.liked), current.seen);
-    const synopsis = normalized(affinities(/** @type {SparseGroup} */ (model.groups.get("synopsis")), current.liked), current.seen);
-    const genres = normalized(affinities(/** @type {SparseGroup} */ (model.groups.get("genres")), current.liked), current.seen);
-    const cast = normalized(affinities(/** @type {SparseGroup} */ (model.groups.get("cast")), current.liked), current.seen);
+    const signal = (/** @type {string} */ name, /** @type {number} */ weight) => {
+      const group = /** @type {SparseGroup} */ (model.groups.get(name));
+      const values = affinities(group, current.liked);
+      const maximum = maximumUnseen(values, current.seen);
+      if (maximum > 0 && metadata.weights.personal > 0) attribution.push({ group, coefficient: weight / maximum });
+      return normalized(values, current.seen);
+    };
+    const cf = signal("cf", 1);
+    const synopsis = signal("synopsis", metadata.weights.plot);
+    const genres = signal("genres", metadata.weights.metadata / 2);
+    const cast = signal("cast", metadata.weights.metadata / 2);
     for (let row = 0; row < personal.length; row++) {
       personal[row] = cf[row] + metadata.weights.plot * synopsis[row]
         + metadata.weights.metadata * (genres[row] + cast[row]) / 2
@@ -152,10 +168,14 @@ export function rankSeries(model, ratings, favoriteIds = []) {
   ranked.sort((left, right) => scores[right] - scores[left]
     || metadata.items[right].popularity - metadata.items[left].popularity
     || metadata.items[left].movieId - metadata.items[right].movieId);
+  const reason = profileReason(metadata.items, current.liked, current.favorites, attribution, {
+    starter: "A popular series to start with. Rate series you have seen to make this yours.",
+    unmatched: "A popular series, balanced with audience quality.",
+    suffix: " Balanced with popular series.",
+  });
   return {
     movies: ranked.map(row => ({ ...metadata.items[row], score: scores[row],
-      reason: current.liked.length ? `Based on titles you ${current.hasFavorites ? 'rated highly or favorited' : 'rated highly'}, balanced with popular series.`
-        : "A popular series to start with. Rate series you have seen to make this yours." })),
+      get reason() { return reason(row); } })),
     mode: current.liked.length ? "personalized" : "starter",
     likes: current.liked.length,
     ratingsCount: current.ratingsCount,

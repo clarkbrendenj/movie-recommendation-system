@@ -61,7 +61,7 @@ try {
     }
     $preflight = Invoke-Connector -CheckOnly $true
     if ($preflight -ne 0) {
-        [Console]::Error.WriteLine('Afterglow setup verification failed. Check the existing deployment configuration and Node/Wrangler installation.')
+        [Console]::Error.WriteLine('Midnight Theater setup verification failed. Check the existing deployment configuration and Node/Wrangler installation.')
         exit 10
     }
     Write-Host 'Target: https://afterglow.clarkbrendenj.workers.dev'
@@ -69,11 +69,11 @@ try {
     $secureToken = Read-Host 'Paste the TMDB API Read Access Token (hidden)' -AsSecureString
     $tokenPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
     $plainToken = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tokenPointer)
-    Write-Host 'Verifying TMDB access and storing the encrypted Afterglow Worker secret...'
+    Write-Host 'Verifying TMDB access and storing the encrypted Midnight Theater Worker secret...'
     $result = Invoke-Connector -CheckOnly $false -Secret $plainToken
     switch ($result) {
-        0 { Write-Host 'Connected. TMDB verified and its token stored in Cloudflare for Afterglow.' }
-        10 { [Console]::Error.WriteLine('Afterglow setup verification failed. Nothing was sent to another app.') }
+        0 { Write-Host 'Connected. TMDB verified and its token stored in Cloudflare for Midnight Theater.' }
+        10 { [Console]::Error.WriteLine('Midnight Theater setup verification failed. Nothing was sent to another app.') }
         11 { [Console]::Error.WriteLine('Use the TMDB API Read Access Token, not the API key. Nothing was stored.') }
         12 { [Console]::Error.WriteLine('TMDB verification failed. Check the token and your connection, then try again. Nothing was stored.') }
         default { [Console]::Error.WriteLine('Cloudflare did not confirm storage. Check your existing Wrangler sign-in and try again.') }
@@ -81,7 +81,7 @@ try {
     exit $result
 }
 catch {
-    [Console]::Error.WriteLine('The TMDB connection could not finish. Check the local Afterglow setup and try again.')
+    [Console]::Error.WriteLine('The TMDB connection could not finish. Check the local Midnight Theater setup and try again.')
     exit 1
 }
 finally {

@@ -35,7 +35,9 @@ test("password digests use independent random salts and match an external PBKDF2
 
 test("invalid digest formats and unsupported iteration counts fail closed", async () => {
   for (const value of ["plain password", "pbkdf2-sha256$1$" + "0".repeat(32) + "$" + "0".repeat(64),
+    "pbkdf2-sha256$99999$" + "0".repeat(32) + "$" + "0".repeat(64),
     "pbkdf2-sha256$100001$" + "0".repeat(32) + "$" + "0".repeat(64),
+    "pbkdf2-sha256$999999999999999999999$" + "0".repeat(32) + "$" + "0".repeat(64),
     DUMMY_PASSWORD_DIGEST.replace("pbkdf2-sha256", "md5"), DUMMY_PASSWORD_DIGEST.replace(/0$/, "z")]) {
     assert.equal(await verifyPassword("A valid length password!", value), false);
   }

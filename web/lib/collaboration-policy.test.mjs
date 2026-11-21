@@ -60,6 +60,17 @@ test("truncated candidate intersections and duplicate identities are rejected", 
   assert.throws(() => aggregateGroupRankings([], { eligibleIds: new Set([1]) }));
 });
 
+test("group output never resolves or exposes personal explanation getters", () => {
+  let personalReads = 0;
+  const ranking = [1, 2, 3].map(movieId => ({ movieId, title: `Title ${movieId}`,
+    get reason() { personalReads++; return "Private profile title"; } }));
+  const result = aggregateGroupRankings([ranking, [...ranking].reverse()], { eligibleIds: new Set([1, 2, 3]), limit: 2 });
+  assert.equal(personalReads, 0);
+  assert.deepEqual(result.map(item => item.movieId), [2, 1]);
+  assert.ok(result.every(item => item.reason === "Balances the tastes of everyone on this list."));
+  assert.equal(JSON.stringify(result).includes("Private profile title"), false);
+});
+
 test("union-seen and veto masking happen before common-pool normalization", () => {
   const rankings = [cards([1, 2, 3, 4]), cards([4, 3, 2])];
   const before = JSON.stringify(rankings);

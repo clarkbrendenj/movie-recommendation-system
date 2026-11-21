@@ -108,7 +108,7 @@ test("legacy MovieLens TV entries remain resolvable by explicit Both IDs only", 
   assert.throws(() => movieCandidateIds(movies, { ...overlay, featureItemCount: 4 }), /does not match/);
 });
 
-test("the shipped exact-ID overlay matches all three source hashes and retains the frozen catalog", async () => {
+test("the shipped exact-ID overlay matches its model hash and retains the frozen catalog", async () => {
   const overlay = JSON.parse(await readFile(new URL("../public/catalog/movie-unit-exclusions.json", import.meta.url), "utf8"));
   const metadata = JSON.parse(await readFile(new URL("../public/model/metadata.json", import.meta.url), "utf8"));
   assert.equal(metadata.itemCount, 6885);
@@ -118,8 +118,30 @@ test("the shipped exact-ID overlay matches all three source hashes and retains t
   assert.deepEqual(overlay.titleTypeCounts.tvMiniSeries, 43);
   assert.deepEqual(overlay.titleTypeCounts.tvSeries, 3);
   assert.deepEqual(overlay.titleTypeCounts.tvEpisode, 21);
-  for (const source of Object.values(overlay.sources)) {
-    const bytes = await readFile(new URL(`../../${source.path}`, import.meta.url));
-    assert.equal(createHash("sha256").update(bytes).digest("hex"), source.sha256);
+  assert.deepEqual(Object.keys(overlay.sources).sort(), ["imdbTitleBasics", "modelMetadata", "movieLensLinks"]);
+  assert.equal(overlay.sources.modelMetadata.path, "web/public/model/metadata.json");
+  const bytes = await readFile(new URL(`../../${overlay.sources.modelMetadata.path}`, import.meta.url));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), overlay.sources.modelMetadata.sha256);
+  for (const name of ["movieLensLinks", "imdbTitleBasics"]) {
+    assert.ok(overlay.sources[name].path.startsWith("data/raw/"));
+    assert.match(overlay.sources[name].sha256, /^[a-f0-9]{64}$/);
+  }
+});
+
+test("optional raw sources reproduce the overlay provenance hashes", async context => {
+  const overlay = JSON.parse(await readFile(new URL("../public/catalog/movie-unit-exclusions.json", import.meta.url), "utf8"));
+  for (const name of ["movieLensLinks", "imdbTitleBasics"]) {
+    const source = overlay.sources[name];
+    await context.test(name, async sourceContext => {
+      let bytes;
+      try {
+        bytes = await readFile(new URL(`../../${source.path}`, import.meta.url));
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        sourceContext.skip(`Optional research source ${source.path} is not downloaded; shipped artifact checks run separately.`);
+        return;
+      }
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), source.sha256);
+    });
   }
 });

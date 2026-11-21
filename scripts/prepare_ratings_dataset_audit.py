@@ -25,7 +25,7 @@ FILMAFFINITY_REPO = "naim-prog/filmaffinity-reviews-info"
 MAL_REPO = "Hernan4444/MyAnimeList-Database"
 DOUBAN_REPO = "csuldw/AntSpider"
 DOUBAN_SAMPLE = "https://moviedata.csuldw.com/dataset/moviedata_small.tar.gz"
-USER_AGENT = "AfterglowRatingsDatasetAudit/1.0 (personal noncommercial research)"
+USER_AGENT = "MidnightTheaterRatingsDatasetAudit/1.0 (personal noncommercial research)"
 
 
 def _now():

@@ -3,6 +3,7 @@
  * matrix is needed at runtime: new users are represented by their liked films.
  * Scores are affinities, not probabilities or predicted star ratings.
  */
+import { profileReason } from "./profile-attribution.mjs";
 
 /** @typedef {{movieId:number,title:string,genres:string[],year:number|null,popularity:number,imdbRating:number|null,imdbVotes:number|null,imdbAdjustment:number}} Movie */
 /** @typedef {{file:string,dtype:string,bytes?:number,sha256?:string}} BinaryDescriptor */
@@ -72,11 +73,17 @@ function featureScores(group, likedRows) {
 }
 
 /** @param {Float64Array} scores @param {Set<number>} seen */
-function scaleUnseen(scores, seen) {
+function maximumUnseen(scores, seen) {
   let maximum = 0;
   for (let index = 0; index < scores.length; index++) {
     if (!seen.has(index) && scores[index] > maximum) maximum = scores[index];
   }
+  return maximum;
+}
+
+/** @param {Float64Array} scores @param {Set<number>} seen */
+function scaleUnseen(scores, seen) {
+  const maximum = maximumUnseen(scores, seen);
   const scaled = new Float64Array(scores.length);
   if (maximum > 0) for (let index = 0; index < scores.length; index++) scaled[index] = scores[index] / maximum;
   return scaled;
@@ -116,15 +123,7 @@ function userProfile(model, ratings, favoriteIds) {
     const row = model.itemIndex.get(id);
     favorites.add(row); liked.add(row); seen.add(row);
   }
-  return { seen, likedRows: [...liked], ratingsCount: values.size, hasFavorites: favorites.size > 0 };
-}
-
-/** @param {Movie} movie @param {Movie[]} likedMovies @param {boolean} personalized @param {boolean} hasFavorites */
-function recommendationReason(movie, likedMovies, personalized, hasFavorites) {
-  if (!personalized) return "A popular starting point. Rate a few favorites to make this yours.";
-  const shared = movie.genres.filter((genre) => likedMovies.some((liked) => liked.genres.includes(genre)));
-  if (shared.length) return `Shares ${shared.slice(0, 2).join(" and ").toLowerCase()} with films you ${hasFavorites ? 'rated highly or favorited' : 'rated highly'}.`;
-  return "A pick from your taste profile, with plot, cast, and IMDb signals.";
+  return { seen, likedRows: [...liked], ratingsCount: values.size, favorites };
 }
 
 /**
@@ -139,19 +138,42 @@ function recommendationReason(movie, likedMovies, personalized, hasFavorites) {
  */
 export function rankMovies(model, ratings, eligibleIds, favoriteIds = []) {
   const { metadata } = model;
-  const { seen, likedRows, ratingsCount, hasFavorites } = userProfile(model, ratings, favoriteIds);
+  const { seen, likedRows, ratingsCount, favorites } = userProfile(model, ratings, favoriteIds);
   const personalized = likedRows.length > 0;
+  /** @type {Array<{group:SparseGroup,coefficient:number}>} */
+  const attribution = [];
   let scores = new Float64Array(metadata.itemCount);
   if (personalized) {
     const cf = featureScores(/** @type {SparseGroup} */ (model.groups.get("cf")), likedRows);
     const plots = featureScores(/** @type {SparseGroup} */ (model.groups.get("plots")), likedRows);
     const plotBlend = blendWithFallback(cf, plots, metadata.weights.plot, seen);
     const credits = new Float64Array(metadata.itemCount);
+    const creditSignals = [];
     for (const role of metadata.creditRoles) {
-      const values = scaleUnseen(featureScores(/** @type {SparseGroup} */ (model.groups.get(role)), likedRows), seen);
+      const group = /** @type {SparseGroup} */ (model.groups.get(role));
+      const raw = featureScores(group, likedRows);
+      creditSignals.push({ group, maximum: maximumUnseen(raw, seen) });
+      const values = scaleUnseen(raw, seen);
       for (let index = 0; index < values.length; index++) credits[index] += values[index] / metadata.creditRoles.length;
     }
     scores = scaleUnseen(blendWithFallback(plotBlend, credits, metadata.weights.credits, seen), seen);
+    // Recover each feature's linear coefficient through the same fallback and
+    // unseen scaling stages. The final common scale cannot change which liked
+    // title contributed most; IMDb is independent of the user's liked titles.
+    const plotMaximum = maximumUnseen(plots, seen);
+    const creditsMaximum = maximumUnseen(credits, seen);
+    const blendMaximum = maximumUnseen(plotBlend, seen);
+    const baseWeight = creditsMaximum > 0 ? 1 - metadata.weights.credits : 1;
+    const addAttribution = (/** @type {SparseGroup} */ group, /** @type {number} */ weight, /** @type {number[]} */ denominators) => {
+      const usable = likedRows.filter(row => group.indptr[row] < group.indptr[row + 1]).length;
+      const denominator = usable * denominators.reduce((value, factor) => value * factor, 1);
+      if (denominator > 0) attribution.push({ group, coefficient: weight / denominator });
+    };
+    addAttribution(/** @type {SparseGroup} */ (model.groups.get("cf")), baseWeight * (plotMaximum > 0 ? 1 - metadata.weights.plot : 1), [maximumUnseen(cf, seen), blendMaximum]);
+    addAttribution(/** @type {SparseGroup} */ (model.groups.get("plots")), baseWeight * (plotMaximum > 0 ? metadata.weights.plot : 0), [plotMaximum, blendMaximum]);
+    for (const { group, maximum } of creditSignals) {
+      addAttribution(group, metadata.weights.credits / metadata.creditRoles.length, [maximum, creditsMaximum]);
+    }
     for (let index = 0; index < scores.length; index++) {
       scores[index] += metadata.weights.imdb * metadata.movies[index].imdbAdjustment;
     }
@@ -166,12 +188,15 @@ export function rankMovies(model, ratings, eligibleIds, favoriteIds = []) {
       || (personalized ? 0 : b.imdbAdjustment - a.imdbAdjustment)
       || a.movieId - b.movieId;
   });
-  const likedMovies = likedRows.map((index) => metadata.movies[index]);
+  const reason = profileReason(metadata.movies, likedRows, favorites, attribution, {
+    starter: "A popular starting point. Rate a few favorites to make this yours.",
+    unmatched: "A catalog pick balanced by IMDb quality and popularity.",
+  });
   return {
     movies: indices.map((index) => ({
       ...metadata.movies[index],
       score: scores[index],
-      reason: recommendationReason(metadata.movies[index], likedMovies, personalized, hasFavorites),
+      get reason() { return reason(index); },
     })),
     mode: personalized ? "personalized" : "starter",
     likes: likedRows.length,

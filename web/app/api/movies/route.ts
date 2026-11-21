@@ -4,6 +4,10 @@ import { browseCombined, catalogGenres, movieCard, movieCandidateIds } from "../
 import { getModelMetadata, getTvModelMetadata, getMovieUnitOverlay } from "../../../lib/server-model";
 import { api, ApiError, json, positiveInteger } from "../_shared";
 
+// Catalog filters are evaluated for each request. The Workers ASSETS binding is
+// runtime-only and must not enter the framework's static route cache path.
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   return api(async () => {
     const params = new URL(request.url).searchParams;

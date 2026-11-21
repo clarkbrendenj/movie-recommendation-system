@@ -1,20 +1,29 @@
-﻿{
-	"version": "2.0.0",
-	"tasks": [
-		{
-			"label": "Afterglow: production build",
-			"type": "shell",
-			"command": "Set-Location -LiteralPath 'C:/Users/clark/OneDrive/Documents/Projects/movie-recommendation-system/web'; $env:Path = 'C:/Users/clark/OneDrive/Documents/Projects/movie-recommendation-system/data/app-tools/node-v22.23.4-win-x64;C:/Program Files/Git/cmd;' + $env:Path; & 'C:/Users/clark/OneDrive/Documents/Projects/movie-recommendation-system/data/app-tools/node-v22.23.4-win-x64/node.exe' 'C:/Users/clark/.codex/plugins/cache/openai-curated-remote/sites/1.1.4/scripts/build-site.mjs'",
-			"isBackground": false,
-			"problemMatcher": [],
-			"group": "build"
-		},
-		{
-			"label": "Afterglow: local preview",
-			"type": "shell",
-			"command": "Set-Location -LiteralPath 'C:/Users/clark/OneDrive/Documents/Projects/movie-recommendation-system/web'; $env:Path = 'C:/Users/clark/OneDrive/Documents/Projects/movie-recommendation-system/data/app-tools/node-v22.23.4-win-x64;C:/Program Files/Git/cmd;' + $env:Path; & 'C:/Users/clark/OneDrive/Documents/Projects/movie-recommendation-system/data/app-tools/node-v22.23.4-win-x64/node.exe' scripts/run-framework.mjs dev --hostname 127.0.0.1 --port 5173",
-			"isBackground": true,
-			"problemMatcher": []
-		}
-	]
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Midnight Theater: production build",
+      "type": "npm",
+      "script": "build",
+      "path": "web",
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Midnight Theater: local preview",
+      "type": "npm",
+      "script": "dev",
+      "path": "web",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Midnight Theater: web tests",
+      "type": "npm",
+      "script": "test",
+      "path": "web",
+      "problemMatcher": [],
+      "group": "test"
+    }
+  ]
 }

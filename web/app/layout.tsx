@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Afterglow — your private picture house",
+  title: "Midnight Theater — your private picture house",
   description: "Your private picture house. Rate movies and whole TV series, save watchlists, and discover a great watch together.",
   icons: {
     icon: "/favicon.svg",

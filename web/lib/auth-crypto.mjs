@@ -1,5 +1,11 @@
 /** App-owned password and session primitives, using the Workers WebCrypto API. */
 export const PASSWORD_ITERATIONS = 100_000;
+// Keep verifier bounds separate from the write default, so changing that
+// default cannot silently invalidate existing digests. Workers currently caps
+// PBKDF2 at 100,000 iterations; a higher cost needs a supported KDF migration.
+const MIN_PASSWORD_ITERATIONS = 100_000;
+const MAX_PASSWORD_ITERATIONS = 100_000;
+// Retain the original cookie name so existing Midnight Theater sessions survive.
 export const SESSION_COOKIE = "afterglow_session";
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const encoder = new TextEncoder();
@@ -37,7 +43,7 @@ async function derive(password, salt, iterations) {
   return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256));
 }
 
-/** Fresh salt for each password; self-describing digest permits future upgrades. @param {string} password */
+/** Fresh salt and an explicit algorithm/work factor within runtime-supported bounds. @param {string} password */
 export async function hashPassword(password) {
   if (!validPassword(password)) throw new RangeError("Password must contain 10–128 characters.");
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -52,7 +58,7 @@ export async function verifyPassword(password, digest) {
   if (parts.length !== 4 || parts[0] !== "pbkdf2-sha256" || !/^\d+$/.test(parts[1])
       || !/^[a-f0-9]{32}$/.test(parts[2]) || !/^[a-f0-9]{64}$/.test(parts[3])) return false;
   const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < PASSWORD_ITERATIONS || iterations > 100_000 || !validPassword(password)) return false;
+  if (!Number.isSafeInteger(iterations) || iterations < MIN_PASSWORD_ITERATIONS || iterations > MAX_PASSWORD_ITERATIONS || !validPassword(password)) return false;
   const actual = await derive(password, unhex(parts[2]), iterations);
   const expected = unhex(parts[3]);
   let mismatch = actual.length ^ expected.length;

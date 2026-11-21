@@ -40,8 +40,8 @@ export async function GET(request: Request, context: Context) {
       const [model, overlay] = await Promise.all([getModel(), getMovieUnitOverlay()]);
       const eligibleIds = movieCandidateIds(model.metadata, overlay);
       const rankings = profiles.map((profile) => rankMovies(model, profile.ratings, eligibleIds, profile.favoriteIds.filter(id => eligibleIds.has(id)))
-        .movies.map((item) => movieCard(item, overlay)));
-      sections.movies = { movies: aggregateGroupRankings(rankings, { eligibleIds, blockedIds, limit }), mode: "group" };
+        .movies);
+      sections.movies = { movies: aggregateGroupRankings(rankings, { eligibleIds, blockedIds, limit }).map(item => movieCard(item, overlay)), mode: "group" };
     }
     if (row.mediaType === "series" || row.mediaType === "both") {
       const model = await getTvModel();
