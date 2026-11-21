@@ -7,11 +7,11 @@ import { fileURLToPath } from "node:url";
 
 const webRoot = fileURLToPath(new URL("../", import.meta.url));
 const expected = {
-  // Existing production infrastructure retains its original identifiers.
-  name: "afterglow",
+  // The rebranded Worker keeps the existing account and database.
+  name: "midnight-theater",
   account: "343544d8940678769ca0ac473363673b",
   database: "6bb2dc5f-04dc-49dc-bf56-27de20bb137e",
-  origin: "https://afterglow.clarkbrendenj.workers.dev",
+  origin: "https://midnight-theater.clarkbrendenj.workers.dev",
 };
 const configPath = path.join(webRoot, ".independent/wrangler.json");
 const deploymentPath = path.join(webRoot, ".independent/deployment.json");

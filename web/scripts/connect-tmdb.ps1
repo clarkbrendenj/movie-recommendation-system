@@ -64,7 +64,7 @@ try {
         [Console]::Error.WriteLine('Midnight Theater setup verification failed. Check the existing deployment configuration and Node/Wrangler installation.')
         exit 10
     }
-    Write-Host 'Target: https://afterglow.clarkbrendenj.workers.dev'
+    Write-Host 'Target: https://midnight-theater.clarkbrendenj.workers.dev'
     Write-Host 'Use the TMDB API Read Access Token from your TMDB API settings, not the API key.'
     $secureToken = Read-Host 'Paste the TMDB API Read Access Token (hidden)' -AsSecureString
     $tokenPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)

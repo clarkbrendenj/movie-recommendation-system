@@ -5,6 +5,9 @@ Next.js App Router code structure built with vinext/Vite, Cloudflare Workers,
 and Cloudflare D1. Sparse JavaScript inference serves the included movie and
 whole-series models without a Python service or LLM API.
 
+**[Open Midnight Theater](https://midnight-theater.clarkbrendenj.workers.dev)**
+— Cloudflare Access sign-in required.
+
 [Project overview](../README.md) | [App behavior and data](../docs/app-guide.md) |
 [Research](../docs/experiments.md) | [Deployment](INDEPENDENT-HOSTING.md)
 
@@ -41,6 +44,10 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+The build also verifies the original curtain image, fonts, font licenses, and
+favicon against [design-assets.json](design-assets.json), and checks that the
+restored styles reference those assets.
 
 With the local preview running, exercise accounts, ratings, watched state,
 lists, friendship consent, and recommendations:
@@ -122,6 +129,8 @@ exports. Provider community scores are hidden while rating titles. Display
 enrichment does not retrain the recommendation models.
 
 [Deploy on Cloudflare](INDEPENDENT-HOSTING.md) to run the full app and D1 APIs.
-The existing deployment uses a legacy Worker hostname; rebranding the app does
-not migrate its database or change account ownership. Any older private Sites
-deployment remains separate. Credentials and runtime state belong outside Git.
+The `midnight-theater` Worker retains the existing `afterglow-db` database,
+account data, secret bindings, and Cloudflare Access policy. Users moving from
+the previous hostname need to sign in again; their accounts and ratings remain
+available. Any older private Sites deployment remains separate. Credentials
+and runtime state belong outside Git.

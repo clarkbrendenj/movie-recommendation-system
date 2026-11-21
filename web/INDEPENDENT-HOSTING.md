@@ -9,26 +9,30 @@ server and database APIs.
 
 ## Existing deployment
 
-The existing Worker and database retain their original resource identifiers:
-`afterglow` and `afterglow-db`. The existing app URL is
-https://afterglow.clarkbrendenj.workers.dev. These infrastructure names remain
-for compatibility; the product is Midnight Theater. Rebranding does not create
-a new database or transfer account ownership.
+[Open Midnight Theater](https://midnight-theater.clarkbrendenj.workers.dev).
+The existing Cloudflare Access sign-in gate and policy remain in place.
 
-For an update to this deployment, reuse its existing Cloudflare account ID and
-D1 database UUID and pass both legacy names explicitly:
+The existing Worker was renamed to `midnight-theater`, preserving its secret
+bindings and **the same `afterglow-db` database UUID and `DB` binding**. The
+database retains its original infrastructure name; app accounts, ratings, and
+lists remain in the same database. Users visiting the new hostname need to
+sign in again.
+
+For later updates, reuse the existing Cloudflare account ID and database UUID:
 
 ```powershell
 npm run build
-npm run hosting:prepare -- --database-id YOUR_EXISTING_D1_DATABASE_UUID --account-id YOUR_CLOUDFLARE_ACCOUNT_ID --name afterglow --database-name afterglow-db
+npm run hosting:prepare -- --database-id YOUR_EXISTING_D1_DATABASE_UUID --account-id YOUR_CLOUDFLARE_ACCOUNT_ID --name midnight-theater --database-name afterglow-db
 node node_modules/wrangler/bin/wrangler.js deploy --dry-run --config .independent/wrangler.json
 node node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --remote --config .independent/wrangler.json
 node node_modules/wrangler/bin/wrangler.js deploy --config .independent/wrangler.json
 ```
 
 Run these from `web/` after authenticating with Wrangler. The final two commands
-change the hosted database schema and publish the app. No new database is
-needed for a routine update.
+apply pending migrations to the existing database and publish the app. Rebuild
+and regenerate `.independent/wrangler.json` with the names above before each
+deployment so the Worker, assets, and database bindings match the current
+source. Verify the deployed app through its existing access gate afterward.
 
 ## First deployment to your own account
 
@@ -62,8 +66,9 @@ HTTPS URL Wrangler prints. Keep the same database UUID for future deployments.
 ## Manual deployments from GitHub
 
 The [Deploy Midnight Theater workflow](https://github.com/clarkbrendenj/movie-recommendation-system/actions/workflows/deploy-midnight-theater.yml)
-runs only when started manually on `main`. It retains the existing deployment's
-legacy Worker/database names. A source push runs checks without publishing.
+runs only when started manually on `main`. It targets the `midnight-theater`
+Worker and the existing `afterglow-db` database. A source push runs checks
+without publishing.
 To use it for a different deployment, set the intended Worker/database names
 in the workflow's hosting preparation step before running it.
 

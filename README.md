@@ -4,6 +4,9 @@ A movie and TV recommendation app built from reproducible machine learning
 experiments. Rate what you have watched, save a watchlist, and find something
 to watch with friends.
 
+**[Open Midnight Theater](https://midnight-theater.clarkbrendenj.workers.dev)**
+— Cloudflare Access sign-in required.
+
 The project connects the full workflow: data preparation, chronological offline
 evaluation, model export, and a working web app with accounts and persistent
 ratings. Recommendations run from sparse features in JavaScript; production

@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Check, Clapperboard, LoaderCircle, Star, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Clapperboard, Info, LoaderCircle, Star, Trash2, X } from "lucide-react";
 import { api, message, mediaLabel, titleOf, type MediaType, type Movie, type User } from "./types";
 import { useTitleDetails } from "./metadata";
 import { RemoveRatingButton, TitleActions, useTitleActivity } from "./activity";
 import { useCollectionView } from "./collection-view";
 import { CollectionColumnHeading, CollectionQuerySummary, useCollectionQuery, type CollectionQuery } from "./collection-query";
+import { useMobileRating } from "./use-mobile-rating";
 import "./rating-experience.css";
 
 const PALETTES = [["#5a2634", "#f4dfb7", "#b88c4e"], ["#233a3d", "#f5e8c8", "#a87945"], ["#74603c", "#fff1d0", "#391d26"], ["#30354b", "#eee2c2", "#ac7452"], ["#513c49", "#f8e8c3", "#c2a36f"], ["#3c4b3a", "#f2dfb7", "#ac654b"]];
@@ -18,26 +19,47 @@ export function Empty({ title, children, action }: { title: string; children: Re
 export function AuthGate({ onSignIn, title = "Your seat is waiting." }: { onSignIn: () => void; title?: string }) { return <Empty title={title} action={<button className="button gold-button" onClick={onSignIn}>Sign in or create an account <ArrowRight size={17} /></button>}>Keep your ratings, save a watchlist, and make a selection with the people you love watching with.</Empty>; }
 export function Segments({ value, onChange }: { value: MediaType; onChange: (value: MediaType) => void }) { return <div className="segments" role="group" aria-label="Choose title type">{([['movies', 'Movies'], ['series', 'TV series'], ['both', 'Both']] as const).map(([kind, label]) => <button key={kind} aria-pressed={value === kind} className={value === kind ? 'active' : ''} onClick={() => onChange(kind)}>{label}</button>)}</div>; }
 
-export function Modal({ title, children, onClose, busy = false, wide = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean }) {
+const modalStack: string[] = [];
+let originalBodyOverflow = "";
+function subscribePortalRoot() { return () => {}; }
+function getPortalRoot() { return document.querySelector<HTMLElement>(".picture-house") || document.body; }
+
+export function Modal({ title, children, onClose, busy = false, wide = false, rating = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean; rating?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const portalRoot = useSyncExternalStore(subscribePortalRoot, getPortalRoot, () => null);
   const closeOnEscape = useEffectEvent(() => { if (!busy) onClose(); });
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow;
+    const previous = document.activeElement as HTMLElement | null;
+    if (!modalStack.length) originalBodyOverflow = document.body.style.overflow;
+    modalStack.push(id);
     document.body.style.overflow = 'hidden';
-    ref.current?.querySelector<HTMLElement>('input, button, select')?.focus();
+    function focusable() {
+      return Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href], [tabindex="0"]') || [])
+        .filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden');
+    }
+    const frame = requestAnimationFrame(() => { if (modalStack.at(-1) === id) focusable()[0]?.focus(); });
     function keydown(event: KeyboardEvent) {
+      if (modalStack.at(-1) !== id) return;
       if (event.key === 'Escape') { event.preventDefault(); closeOnEscape(); }
       if (event.key !== 'Tab') return;
-      const elements = ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]');
-      if (!elements?.length) return;
+      const elements = focusable();
+      if (!elements.length) return;
       const first = elements[0], last = elements[elements.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
     document.addEventListener('keydown', keydown);
-    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', keydown); if (previous?.isConnected) previous.focus(); };
-  }, []);
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}><div className={`dialog ${wide ? 'dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}><button className="icon-button dialog-close" aria-label="Close dialog" onClick={onClose} disabled={busy}><X size={20} /></button>{children}</div></div>;
+    return () => {
+      cancelAnimationFrame(frame); document.removeEventListener('keydown', keydown);
+      const position = modalStack.lastIndexOf(id);
+      if (position >= 0) modalStack.splice(position, 1);
+      if (!modalStack.length) document.body.style.overflow = originalBodyOverflow;
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [id]);
+  const dialog = <div className={`modal-backdrop ${rating ? 'rating-editor-backdrop' : ''}`} onMouseDown={event => { if (event.target === event.currentTarget && !busy && modalStack.at(-1) === id) onClose(); }}><div className={`dialog ${wide ? 'dialog-wide' : ''} ${rating ? 'rating-editor-dialog' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}><button className="icon-button dialog-close" aria-label="Close dialog" onClick={onClose} disabled={busy}><X size={20} /></button>{children}</div></div>;
+  return portalRoot ? createPortal(dialog, portalRoot) : dialog;
 }
 
 export function Poster({ movie: sourceMovie, large = false }: { movie: Movie; large?: boolean }) {
@@ -47,7 +69,7 @@ export function Poster({ movie: sourceMovie, large = false }: { movie: Movie; la
   const hash = [...movie.title].reduce((sum, char) => sum + char.charCodeAt(0), movie.movieId);
   const [background, ink, accent] = PALETTES[hash % PALETTES.length], title = titleOf(movie);
   const longest = Math.max(1, ...title.split(/\s+|[-–—]/).map(word => word.length));
-  return <div className={`poster poster-${hash % 4} ${large ? 'poster-large' : ''}`} style={{ '--poster-bg': background, '--poster-ink': ink, '--poster-accent': accent, '--longest-word': longest * .72 } as CSSProperties} aria-hidden="true"><div className="poster-border" /><span className="poster-studio">MIDNIGHT THEATER</span><div className="poster-geometry"><i /><i /><i /></div><span className="poster-symbol">✦</span><span className={`poster-name ${title.length > 25 ? 'poster-name-long' : ''}`}>{title}</span><div className="poster-footer"><span>{movie.mediaType === 'series' ? 'THE SERIES COLLECTION' : 'A PICTURE HOUSE SELECTION'}</span><span>{movie.year || '—'}</span></div>{posterUrl && <img key={posterUrl} className="poster-photo" src={posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedUrls(previous => new Set(previous).add(posterUrl))} />}</div>;
+  return <div className={`poster poster-${hash % 4} ${large ? 'poster-large' : ''}`} style={{ '--poster-bg': background, '--poster-ink': ink, '--poster-accent': accent, '--longest-word': longest * .72 } as CSSProperties} aria-hidden="true"><div className="poster-border" /><span className="poster-studio">MIDNIGHT THEATER</span><div className="poster-geometry"><i /><i /><i /></div><span className="poster-symbol">✦</span><span className={`poster-name ${title.length > 25 ? 'poster-name-long' : ''}`}>{title}</span><div className="poster-footer"><span>{movie.mediaType === 'series' ? 'TV SERIES' : 'MOVIE'}</span><span>{movie.year || '—'}</span></div>{posterUrl && <img key={posterUrl} className="poster-photo" src={posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedUrls(previous => new Set(previous).add(posterUrl))} />}</div>;
 }
 export function MovieCard({ movie: sourceMovie, rating, onRate, onAdd, onRemove }: { movie: Movie; rating?: number; onRate: (movie: Movie) => void; onAdd: (movie: Movie) => void; onRemove?: () => void }) {
   const movie = useTitleDetails(sourceMovie);
@@ -119,7 +141,7 @@ export function MovieTable({ movies, ratings, onRate, onAdd, onRemove, query: su
   const activity = useTitleActivity();
   const ownQuery = useCollectionQuery(suppliedQuery ? NO_MOVIES : movies, ratings, activity.states);
   const query = suppliedQuery ?? ownQuery;
-  return <>{!suppliedQuery && <CollectionQuerySummary query={query} />}<div className="collection-table-scroll" role="region" aria-label={caption} tabIndex={0}><table className="collection-table"><caption className="sr-only">{caption}. Hover or focus a poster or title for a larger cover. Select a column heading to sort; use its filter button to narrow titles. Adjust the slider and save your rating in its row.</caption><thead><tr><th scope="col">Poster and title</th><CollectionColumnHeading field="year" label="Year" query={query} /><th scope="col">Type</th><CollectionColumnHeading field="genre" label="Genre" query={query} /><CollectionColumnHeading field="rating" label="Your rating" query={query} /><CollectionColumnHeading field="favorite" label="Favorite" query={query} /><CollectionColumnHeading field="watched" label="Watched" query={query} /><th scope="col">Actions</th></tr></thead><tbody>{query.items.map(movie => {
+  return <>{!suppliedQuery && <CollectionQuerySummary query={query} />}<p className="collection-mobile-hint">Swipe sideways to see all columns. Tap a title to open the full rating view.</p><div className="collection-table-scroll" role="region" aria-label={caption} tabIndex={0}><table className="collection-table"><caption className="sr-only">{caption}. Hover or focus a poster or title for a larger cover. Select a column heading to sort; use its filter button to narrow titles. Adjust the slider and save your rating in its row.</caption><thead><tr><th scope="col">Poster and title</th><CollectionColumnHeading field="year" label="Year" query={query} /><th scope="col">Type</th><CollectionColumnHeading field="genre" label="Genre" query={query} /><CollectionColumnHeading field="rating" label="Your rating" query={query} /><CollectionColumnHeading field="favorite" label="Favorite" query={query} /><CollectionColumnHeading field="watched" label="Watched" query={query} /><th scope="col">Actions</th></tr></thead><tbody>{query.items.map(movie => {
     const rating = ratings.get(movie.movieId);
     return <tr key={movie.movieId} className={currentMovieId === movie.movieId ? 'collection-row-current' : undefined}><th scope="row"><CoverPreviewTitle movie={movie} onRate={() => onRate(movie)} disabled={disabled} /></th><td>{movie.year || '—'}</td><td>{mediaLabel(movie)}</td><td>{movie.genres.filter(genre => genre !== '(no genres listed)').slice(0, 2).join(' / ') || '—'}</td><td><CompactRating movie={movie} rating={rating} disabled={disabled} onSaved={onInlineSaved} /></td><td className="collection-status-cell"><TitleActions movie={movie} onAdd={() => onAdd(movie)} compact disabled={disabled} actions={['favorite']} /></td><td className="collection-status-cell"><TitleActions movie={movie} onAdd={() => onAdd(movie)} compact disabled={disabled} actions={['watched']} /></td><td><div className="collection-row-actions"><TitleActions movie={movie} onAdd={() => onAdd(movie)} compact disabled={disabled} actions={['list']} />{onRemove && <button type="button" className="collection-remove" disabled={disabled} aria-label={`Remove ${titleOf(movie)} from this list`} onClick={() => onRemove(movie)}><Trash2 size={15} /><span>Remove</span></button>}</div></td></tr>;
   })}{!query.items.length && <tr><td colSpan={8} className="collection-empty-result"><p>{query.error || 'No titles match these filters.'}</p>{query.active && <button type="button" className="collection-query-reset" onClick={query.clearFilters}>Clear all filters</button>}</td></tr>}</tbody></table></div></>;
@@ -149,14 +171,126 @@ export function Fader({ value, onChange, title, disabled }: { value: number; onC
   const response = feeling(value);
   return <div className="rating-fader"><span className="fader-end">10 <span>Excellent</span></span><div className="fader-rail"><div className="fader-colors" /><input className="fader-input" type="range" min="1" max="10" step="0.1" value={value} onChange={event => onChange(Number(event.target.value))} disabled={disabled} aria-label={`Your rating for ${title}`} aria-valuetext={`${value.toFixed(1)} out of 10, ${response.label}`} /></div><span className="fader-end">1 <span>Not for me</span></span></div>;
 }
-export function RatingEditor({ movie, value, onChange, busy, user, onSave, onAdd, children, next = false, onRatingRemoved }: { movie: Movie; value: number; onChange: (value: number) => void; busy: boolean; user: User | null; onSave: () => void; onAdd: () => void; children?: ReactNode; next?: boolean; onRatingRemoved?: () => void }) {
-  movie = useTitleDetails(movie);
-  const activity = useTitleActivity(), savedRating = activity.ratings.get(movie.movieId), previousRating = useRef(savedRating);
-  useEffect(() => { if (previousRating.current !== undefined && savedRating === undefined) onChange(5); previousRating.current = savedRating; }, [savedRating, movie.movieId, onChange]);
-  busy = busy || activity.pending.has(movie.movieId);
+type RatingEditorProps = {
+  movie: Movie;
+  value: number;
+  onChange: (value: number) => void;
+  busy: boolean;
+  user: User | null;
+  onSave: () => void;
+  onAdd: () => void;
+  children?: ReactNode;
+  next?: boolean;
+  onRatingRemoved?: () => void;
+};
+
+function TitleMetadataCredit({ movie }: { movie: Movie }) {
+  if (!movie.metadataSource) return null;
+  return <p className="title-metadata-credit">
+    Title details: <a href={movie.metadataSource.url} target="_blank" rel="noreferrer">{movie.metadataSource.name}</a>
+    {movie.creditsSource && movie.creditsSource.url !== movie.metadataSource.url && <>
+      {' · Credits: '}<a href={movie.creditsSource.url} target="_blank" rel="noreferrer">{movie.creditsSource.name}</a>
+    </>}
+  </p>;
+}
+
+/** A new title gets its own details state without clearing account-owned drafts. */
+export function RatingEditor(props: RatingEditorProps) {
+  return <RatingEditorSession key={props.movie.movieId} {...props} />;
+}
+
+function RatingEditorSession({ movie: sourceMovie, value, onChange, busy: requestedBusy, user, onSave, onAdd, children, next = false, onRatingRemoved }: RatingEditorProps) {
+  const movie = useTitleDetails(sourceMovie);
+  const activity = useTitleActivity();
+  const savedRating = activity.ratings.get(movie.movieId), previousRating = useRef(savedRating);
+  const mobile = useMobileRating();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    if (previousRating.current !== undefined && savedRating === undefined) onChange(5);
+    previousRating.current = savedRating;
+  }, [savedRating, movie.movieId, onChange]);
+  const busy = requestedBusy || activity.pending.has(movie.movieId);
   const response = feeling(value);
   const years = movie.year ? `${movie.year}${movie.endYear && movie.endYear !== movie.year ? `–${movie.endYear}` : ''}` : 'YOUR TAKE';
-  return <div className={`rating-composition ${next ? 'rating-queue-composition' : ''}`}><div className="rating-art"><Poster movie={movie} large /></div><Fader title={titleOf(movie)} value={value} onChange={onChange} disabled={busy} /><div className="rating-story"><span className="eyebrow">{mediaLabel(movie)} · {years}{movie.mediaType === 'series' && movie.seasonCount ? ` · ${movie.seasonCount} ${movie.seasonCount === 1 ? 'season' : 'seasons'}` : ''}</span><h2>{titleOf(movie)}</h2><p className="rating-genres">{movie.genres.filter(genre => genre !== '(no genres listed)').slice(0, 3).join(' · ')}</p>{(movie.cast?.length || movie.directors?.length || movie.creators?.length) ? <dl className="rating-title-details">{Boolean(movie.directors?.length) && <div><dt>{movie.directors?.length === 1 ? 'Director' : 'Directors'}</dt><dd>{movie.directors?.slice(0, 3).join(', ')}</dd></div>}{Boolean(movie.creators?.length) && <div><dt>{movie.creators?.length === 1 ? 'Creator' : 'Creators'}</dt><dd>{movie.creators?.slice(0, 3).join(', ')}</dd></div>}{Boolean(movie.cast?.length) && <div><dt>Starring</dt><dd>{movie.cast?.slice(0, 5).join(', ')}</dd></div>}</dl> : null}{movie.mediaType === 'series' && <p className="whole-series-note">Your take on the whole series. Seasons and episodes stay out of this score.</p>}<TitleActions movie={movie} onAdd={onAdd} disabled={busy} /><div className="rating-expression" aria-live="polite"><span className="rating-emoji" aria-hidden="true">{response.emoji}</span><div><strong>{value.toFixed(1)}<small>/ 10</small></strong><span>{response.label}</span></div></div><p className="fader-instruction">Slide to find your score. Use the arrow keys for 0.1 steps.</p>{!next && <button className="button burgundy-button save-score" onClick={onSave} disabled={busy}>{busy ? <LoaderCircle size={17} className="spinning" /> : <Check size={17} />}{user ? `Save ${value.toFixed(1)} / 10` : 'Sign in to save your rating'}</button>}{children}<RemoveRatingButton movieId={movie.movieId} disabled={busy} onRemoved={onRatingRemoved} />{movie.metadataSource && <p className="title-metadata-credit">Title details: <a href={movie.metadataSource.url} target="_blank" rel="noreferrer">{movie.metadataSource.name}</a>{movie.creditsSource && movie.creditsSource.url !== movie.metadataSource.url && <> · Credits: <a href={movie.creditsSource.url} target="_blank" rel="noreferrer">{movie.creditsSource.name}</a></>}</p>}</div>{next && <button className="save-next-control" onClick={onSave} disabled={busy} aria-label={user ? `Save your ${value.toFixed(1)} out of 10 rating and show the next title` : 'Sign in to save your rating'}>{busy ? <LoaderCircle size={35} className="spinning" /> : <ArrowRight size={39} strokeWidth={1.7} />}<strong>{busy ? 'Saving…' : user ? 'Save & Next' : 'Sign in'}</strong><span>{value.toFixed(1)} / 10</span></button>}</div>;
+  const expression = <div className="rating-expression" aria-live="polite">
+    <span className="rating-emoji" aria-hidden="true">{response.emoji}</span>
+    <div><strong>{value.toFixed(1)}<small>/ 10</small></strong><span>{response.label}</span></div>
+  </div>;
+
+  if (mobile) return <div className="rating-editor">
+    <header className="rating-editor-heading">
+      <span className="eyebrow">{mediaLabel(movie)} · {years}{movie.mediaType === 'series' && movie.seasonCount ? ` · ${movie.seasonCount} seasons` : ''}</span>
+      <h2>{titleOf(movie)}</h2>
+    </header>
+    <div className="rating-art"><Poster movie={movie} large /></div>
+    <Fader title={titleOf(movie)} value={value} onChange={onChange} disabled={busy} />
+    {expression}
+    <div className="rating-editor-activity">
+      <TitleActions movie={movie} onAdd={onAdd} disabled={busy} compact actions={['favorite', 'list']} />
+    </div>
+    <div className="rating-editor-more">
+      <button type="button" className="button outline-button" onClick={() => setDetailsOpen(true)} disabled={busy}><Info size={16} />Details &amp; activity</button>
+      <RemoveRatingButton movieId={movie.movieId} disabled={busy} onRemoved={onRatingRemoved} />
+    </div>
+    <div className="rating-editor-footer">
+      <button type="button" className="button burgundy-button save-score" onClick={onSave} disabled={busy}
+        aria-label={user ? `Save your ${value.toFixed(1)} out of 10 rating${next ? ' and show the next title' : ''}` : 'Sign in to save your rating'}>
+        {busy ? <LoaderCircle size={19} className="spinning" /> : next ? <ArrowRight size={22} /> : <Check size={19} />}
+        {busy ? 'Saving…' : user ? next ? 'Save & next' : `Save ${value.toFixed(1)} / 10` : 'Sign in to save'}
+        {next && user && <span>{value.toFixed(1)} / 10</span>}
+      </button>
+      {children}
+    </div>
+    {detailsOpen && <Modal title={`Details and activity: ${titleOf(movie)}`} onClose={() => setDetailsOpen(false)} busy={busy}>
+      <div className="rating-details-panel">
+        <span className="eyebrow">TITLE DETAILS &amp; ACTIVITY</span>
+        <h2>{titleOf(movie)}</h2>
+        <p>{mediaLabel(movie)} · {years}{movie.seasonCount ? ` · ${movie.seasonCount} seasons` : ''}</p>
+        <p>{movie.genres.filter(genre => genre !== '(no genres listed)').join(' · ')}</p>
+        <dl className="rating-title-details">
+          {Boolean(movie.directors?.length) && <div><dt>Director</dt><dd>{movie.directors?.join(', ')}</dd></div>}
+          {Boolean(movie.creators?.length) && <div><dt>Creator</dt><dd>{movie.creators?.join(', ')}</dd></div>}
+          {Boolean(movie.cast?.length) && <div><dt>Cast</dt><dd>{movie.cast?.join(', ')}</dd></div>}
+        </dl>
+        {movie.mediaType === 'series' && <p>Rate the whole series. Seasons and episodes are not rated separately.</p>}
+        <TitleActions movie={movie} onAdd={onAdd} disabled={busy} />
+        <RemoveRatingButton movieId={movie.movieId} disabled={busy} onRemoved={onRatingRemoved} />
+        <TitleMetadataCredit movie={movie} />
+        <button type="button" className="button outline-button" onClick={() => setDetailsOpen(false)} disabled={busy}>Back to rating</button>
+      </div>
+    </Modal>}
+  </div>;
+
+  return <div className={`rating-composition ${next ? 'rating-queue-composition' : ''}`}>
+    <div className="rating-art"><Poster movie={movie} large /></div>
+    <Fader title={titleOf(movie)} value={value} onChange={onChange} disabled={busy} />
+    <div className="rating-story">
+      <span className="eyebrow">{mediaLabel(movie)} · {years}{movie.mediaType === 'series' && movie.seasonCount ? ` · ${movie.seasonCount} ${movie.seasonCount === 1 ? 'season' : 'seasons'}` : ''}</span>
+      <h2>{titleOf(movie)}</h2>
+      <p className="rating-genres">{movie.genres.filter(genre => genre !== '(no genres listed)').slice(0, 3).join(' · ')}</p>
+      {(movie.cast?.length || movie.directors?.length || movie.creators?.length) ? <dl className="rating-title-details">
+        {Boolean(movie.directors?.length) && <div><dt>{movie.directors?.length === 1 ? 'Director' : 'Directors'}</dt><dd>{movie.directors?.slice(0, 3).join(', ')}</dd></div>}
+        {Boolean(movie.creators?.length) && <div><dt>{movie.creators?.length === 1 ? 'Creator' : 'Creators'}</dt><dd>{movie.creators?.slice(0, 3).join(', ')}</dd></div>}
+        {Boolean(movie.cast?.length) && <div><dt>Starring</dt><dd>{movie.cast?.slice(0, 5).join(', ')}</dd></div>}
+      </dl> : null}
+      {movie.mediaType === 'series' && <p className="whole-series-note">Your take on the whole series. Seasons and episodes stay out of this score.</p>}
+      <TitleActions movie={movie} onAdd={onAdd} disabled={busy} />
+      {expression}
+      <p className="fader-instruction">Slide to find your score. Use the arrow keys for 0.1 steps.</p>
+      {!next && <button className="button burgundy-button save-score" onClick={onSave} disabled={busy}>
+        {busy ? <LoaderCircle size={17} className="spinning" /> : <Check size={17} />}
+        {user ? `Save ${value.toFixed(1)} / 10` : 'Sign in to save your rating'}
+      </button>}
+      {children}
+      <RemoveRatingButton movieId={movie.movieId} disabled={busy} onRemoved={onRatingRemoved} />
+      <TitleMetadataCredit movie={movie} />
+    </div>
+    {next && <button className="save-next-control" onClick={onSave} disabled={busy}
+      aria-label={user ? `Save your ${value.toFixed(1)} out of 10 rating and show the next title` : 'Sign in to save your rating'}>
+      {busy ? <LoaderCircle size={35} className="spinning" /> : <ArrowRight size={39} strokeWidth={1.7} />}
+      <strong>{busy ? 'Saving…' : user ? 'Save & Next' : 'Sign in'}</strong><span>{value.toFixed(1)} / 10</span>
+    </button>}
+  </div>;
 }
 
 export function AuthDialog({ onClose, onComplete }: { onClose: () => void; onComplete: () => Promise<void> }) {

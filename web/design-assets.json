@@ -1,0 +1,46 @@
+{
+  "sourceWorkerVersion": "750c7b21-876e-4ad6-9ff8-6a0adc604da3",
+  "assets": [
+    {
+      "path": "/fonts/BebasNeue-OFL.txt",
+      "bytes": 4337,
+      "sha256": "72082f6cb4d04be2ecf7cc7d9e1e7d73787f0af8a5a278a47cade70c16b78341",
+      "stylesheetReference": false
+    },
+    {
+      "path": "/fonts/BebasNeue-Regular.ttf",
+      "bytes": 61400,
+      "sha256": "08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73",
+      "stylesheetReference": true
+    },
+    {
+      "path": "/fonts/Limelight-OFL.txt",
+      "bytes": 4399,
+      "sha256": "6b53fb03a50914cc382f4d025ee595c17c43f24ae870f840bc51969d3e316c7e",
+      "stylesheetReference": false
+    },
+    {
+      "path": "/fonts/Limelight-Regular.ttf",
+      "bytes": 132292,
+      "sha256": "f5bf8a9159adfc5b9c756c85d812a4fd1299b8916fefdf39ad4b24ade6d8d0cf",
+      "stylesheetReference": true
+    },
+    {
+      "path": "/images/midnight-velvet-curtain.webp",
+      "bytes": 82752,
+      "sha256": "79a94a61a23c670c4e1c3f2df482b1f996591b4c24abe72cf83751cdee0c83b2",
+      "stylesheetReference": true
+    },
+    {
+      "path": "/favicon.svg",
+      "bytes": 481,
+      "sha256": "2c1cfd739325d96920e9033da418faa8763cdb0d31e78233d1b9cae78049f80b",
+      "stylesheetReference": false
+    }
+  ],
+  "requiredCssClasses": [
+    "theater-wordmark-art",
+    "rating-editor-dialog",
+    "collection-mobile-hint"
+  ]
+}
